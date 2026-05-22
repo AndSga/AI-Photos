@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="RoundedCorners" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerSize">50%</item> <!-- Puoi usare anche 16dp invece della percentuale -->
+        <item name="cornerFamily">rounded</item>
+    </style>
+</resources>

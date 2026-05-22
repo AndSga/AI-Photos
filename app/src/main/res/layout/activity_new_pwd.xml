@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".utils.NewPwdActivity">
+
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/newPwdLogo"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:src="@drawable/logo_aiphotos"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/app_name"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintWidth_percent="0.5"
+        android:layout_marginTop="20dp"
+        app:shapeAppearanceOverlay="@style/RoundedCorners"
+        app:strokeColor="#467fa5"
+        app:strokeWidth="3.5dp"
+        android:padding="3.5dp"
+        app:contentPadding="3.5dp"/>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/newPwdField"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@id/newPwdLogo"
+        app:layout_constraintBottom_toTopOf="@id/newPwdRepField"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintVertical_bias="0.3"
+        app:layout_constraintVertical_chainStyle="packed"
+        app:layout_constraintWidth_percent="0.7"
+        android:layout_marginTop="40dp"
+        app:boxBackgroundMode="outline"
+        app:hintTextColor="#468f95"
+        app:boxStrokeColor="@color/text_input_stroke_color"
+        app:passwordToggleEnabled="true">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/newPwdInput"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:hint="Enter new password"
+            android:inputType="textPassword"
+            android:gravity="center"/>
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/newPwdRepField"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@id/newPwdField"
+        app:layout_constraintBottom_toTopOf="@id/newSubmitButton"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintVertical_bias="0.3"
+        app:layout_constraintVertical_chainStyle="packed"
+        app:layout_constraintWidth_percent="0.7"
+        android:layout_marginTop="40dp"
+        app:boxBackgroundMode="outline"
+        app:hintTextColor="#468f95"
+        app:boxStrokeColor="@color/text_input_stroke_color"
+        app:passwordToggleEnabled="true">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/newPwdRepInput"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:hint="Repeat Password"
+            android:inputType="textPassword"
+            android:gravity="center"/>
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/newSubmitButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@id/newPwdRepField"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintWidth_percent="0.4"
+        android:layout_marginTop="40dp"
+        android:text="Confirm"
+        app:backgroundTint="#467fa5"/>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

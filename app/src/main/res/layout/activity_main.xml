@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    tools:context=".MainActivity">
+
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/accessLogo"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:src="@drawable/logo_aiphotos"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/app_name"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintWidth_percent="0.5"
+        android:layout_marginTop="20dp"
+        app:shapeAppearanceOverlay="@style/RoundedCorners"
+        app:strokeColor="#467fa5"
+        app:strokeWidth="3.5dp"
+        android:padding="3.5dp"
+        app:contentPadding="3.5dp"/>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/accessEmailField"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@id/accessLogo"
+        app:layout_constraintBottom_toTopOf="@id/accessPassField"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintVertical_chainStyle="packed"
+        app:layout_constraintWidth_percent="0.7"
+        app:layout_constraintVertical_bias="0.33"
+        app:boxBackgroundMode="outline"
+        app:hintTextColor="#468f95"
+        app:boxStrokeColor="@color/text_input_stroke_color">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/accessEmailInput"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:hint="Email"
+            android:inputType="textEmailAddress"
+            android:gravity="center"/>
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/accessPassField"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@id/accessEmailField"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/accessButton"
+        app:layout_constraintWidth_percent="0.7"
+        android:layout_marginTop="16dp"
+        app:boxBackgroundMode="outline"
+        app:hintTextColor="#468f95"
+        app:boxStrokeColor="@color/text_input_stroke_color">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/accessPassInput"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:hint="Password"
+            android:inputType="textPassword"
+            android:gravity="center"/>
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/forgotPasswordButton"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Forgot Password?"
+        android:textColor="#468f95"
+        android:textSize="12sp"
+        app:layout_constraintTop_toBottomOf="@id/accessPassField"
+        app:layout_constraintBottom_toTopOf="@id/accessButton"
+        app:layout_constraintEnd_toEndOf="@id/accessPassField"
+        android:layout_marginTop="-3dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/accessButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toBottomOf="@id/accessPassField"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintWidth_percent="0.4"
+        android:layout_marginTop="40dp"
+        android:text="Access"
+        app:backgroundTint="#467fa5"/>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/signUpButton"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Don't have an account? Sign Up"
+        android:textColor="#468f95"
+        app:layout_constraintTop_toBottomOf="@id/accessButton"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_marginTop="5dp" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
