@@ -5,6 +5,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 
@@ -15,7 +16,7 @@ import org.mindrot.jbcrypt.BCrypt;
 
 public class DBHelper  extends SQLiteOpenHelper {
 
-    public static final String DBNAME = "Users.db";
+    public static final String DBNAME = "AIPhotos.db";
 
     public DBHelper(@Nullable Context context) {
         super(context, DBNAME, null, 1);
@@ -25,9 +26,9 @@ public class DBHelper  extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase MyDB) {
         MyDB.execSQL("create Table users(id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE, passHash TEXT)");
 
-        // NUOVA: Tabella per la gestione dei reset con OTP
         String CREATE_OTP_TABLE = "CREATE TABLE password_resets (" +
-                "username TEXT PRIMARY KEY, " + // Un solo codice attivo per email
+                "id INTEGER PRIMARY KEY, " +
+                "email TEXT, " + // Un solo codice attivo per email
                 "otp_code TEXT, " +
                 "timestamp INTEGER);"; // Salveremo il tempo in millisecondi
         MyDB.execSQL(CREATE_OTP_TABLE);
@@ -48,7 +49,7 @@ public class DBHelper  extends SQLiteOpenHelper {
         contentValues.put("passHash", passHash);
         long result = MyDB.insert("users", null, contentValues);
         MyDB.close();
-        return result != -1;
+        return result != 0;
     }
 
     public Boolean checkEmailPassword(User user) {
@@ -83,10 +84,35 @@ public class DBHelper  extends SQLiteOpenHelper {
         ContentValues contentValues = new ContentValues();
         String passHash = BCrypt.hashpw(newPassword, BCrypt.gensalt());
         contentValues.put("passHash", passHash);
-        long result = MyDB.update("users", contentValues, "email = ?", new String[]{email});
-        MyDB.close();
-        return result != -1;
+        try {
+            Log.d("SQLITE_UPDATE", "Tentativo di update per email: " + email + " con nuova PW: " + newPassword);
+
+            // Eseguiamo l'update
+            int result = MyDB.update("users", contentValues, "email = ?", new String[]{email});
+            Log.d("SQLITE_UPDATE", "Query eseguita. Righe modificate: " + result);
+
+            // Se restituisce 0, significa che l'email passata non esiste nella tabella!
+            if (result == 0) {
+                Log.w("SQLITE_UPDATE", "ATTENZIONE: L'update ha restituito 0. L'email '" + email + "' esiste nel DB?");
+            }
+            MyDB.close();
+            return result > 0;
+        } catch (Exception e) {
+            Log.e("SQLITE_UPDATE", "Errore durante l'update della password: " + e.getMessage());
+            e.printStackTrace();
+            MyDB.close();
+            return false;
+        }
     }
 
-
+    public Boolean insertOtp(OtpCode code){
+        SQLiteDatabase MyDB = this.getWritableDatabase();
+        ContentValues contentValues = new ContentValues();
+        contentValues.put("email", code.getEmail());
+        contentValues.put("otp_code", code.getCode());
+        contentValues.put("timestamp", code.getTimestamp());
+        long result = MyDB.insert("password_resets", null, contentValues);
+        MyDB.close();
+        return result != 0;
+    }
 }

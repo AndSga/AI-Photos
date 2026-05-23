@@ -1,4 +1,4 @@
-package com.andrea.aiphotos.utils;
+package com.andrea.aiphotos;
 
 import android.os.Bundle;
 import android.widget.Button;
@@ -10,9 +10,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-
-import com.andrea.aiphotos.DBHelper;
-import com.andrea.aiphotos.R;
 
 public class NewPwdActivity extends AppCompatActivity {
 
@@ -32,7 +29,7 @@ public class NewPwdActivity extends AppCompatActivity {
             String password = newPwdInput.getText().toString();
             String repeatPassword = newPwdRepInput.getText().toString();
 
-            if (email == null || password.isEmpty() || repeatPassword.isEmpty()) {
+            if (password.isEmpty() || repeatPassword.isEmpty()) {
                 Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show();
             } else if (!password.equals(repeatPassword)) {
                 Toast.makeText(this, "Passwords do not match", Toast.LENGTH_SHORT).show();

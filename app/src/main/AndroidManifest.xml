@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Per Android 12 e precedenti -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- Per Android 13 e successivi -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -12,7 +19,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.AIPhotos">
         <activity
-            android:name=".utils.NewPwdActivity"
+            android:name=".OtpVerifyActivity"
+            android:exported="false" />
+        <activity
+            android:name=".NewPwdActivity"
             android:exported="false" />
         <activity
             android:name=".ForgotPwdActivity"
