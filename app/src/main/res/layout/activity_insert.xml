@@ -8,26 +8,37 @@
     tools:context=".InsertActivity">
 
     <ImageView
-        android:id="@+id/iv_preview"
+        android:id="@+id/imgPreview"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_margin="16dp"
         android:scaleType="centerInside"
-        app:layout_constraintBottom_toTopOf="@+id/btn_insert"
+        app:layout_constraintBottom_toTopOf="@+id/btnInsert"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         tools:srcCompat="@tools:sample/avatars" />
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_insert"
+        android:id="@+id/btnInsert"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
         android:text="Carica foto"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btnStartCheck"
         app:layout_constraintStart_toStartOf="parent"
+        />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnStartCheck"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp"
+        android:text="Avvia controllo"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/btnInsert"
         />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -45,4 +45,7 @@ dependencies {
     androidTestImplementation(libs.ext.junit)
     implementation(libs.material3)
     implementation(libs.jbcrypt)
+    implementation(libs.onnxruntime.android)
+    implementation(libs.jtransforms)
+    implementation(libs.work.runtime)
 }

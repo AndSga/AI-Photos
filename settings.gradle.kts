@@ -17,7 +17,13 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+                google()        // Per i componenti Android standard
+                mavenCentral()  // FONDAMENTALE: È qui che si trovano JTransforms e JLargeArrays
+            }
+        }
         mavenCentral()
     }
 }
