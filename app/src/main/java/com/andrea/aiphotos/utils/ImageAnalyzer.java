@@ -1,159 +1,290 @@
 package com.andrea.aiphotos.utils;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.net.Uri;
-import java.io.InputStream;
-import java.nio.FloatBuffer;
-import java.util.Collections;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-
-// Libreria matematica per la FFT
-import org.jtransforms.fft.FloatFFT_2D;
-
-// ONNX Runtime
-import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class ImageAnalyzer {
+    private static final String CHANNEL_ID   = "image_analysis_channel";
+    private static final String CHANNEL_NAME = "Analisi Immagine";
+    private static final int    NOTIF_ID     = 1001;
 
-    public interface AnalysisCallback {
-        void onResult(float realPercentage, float aiPercentage);
-        void onError(Exception e);
+    private static final int FFT_MAX_SIZE = 512;
+
+    private final Context         context;
+    private final Class<?>        resultActivityClass;
+    private final OnnxClassifier  onnxClassifier;
+
+    // Pool con 2 thread: uno per FFT, uno per ONNX
+    private final ExecutorService executor    = Executors.newFixedThreadPool(2);
+    private final Handler         mainHandler = new Handler(Looper.getMainLooper());
+
+    public ImageAnalyzer(Context context,
+                         Class<?> resultActivityClass,
+                         OnnxClassifier onnxClassifier) {
+        this.context             = context.getApplicationContext();
+        this.resultActivityClass = resultActivityClass;
+        this.onnxClassifier      = onnxClassifier;
+        createNotificationChannel();
+    }
+    public interface FftCallback {
+        void onFftReady(FftResult result);
     }
 
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private final Context context;
-    private OrtEnvironment env;
-    private OrtSession session;
-
-    public ImageAnalyzer(Context context, String modelPath) {
-        this.context = context;
-        initOnnx(modelPath);
+    public interface ClassificationCallback {
+        void onClassificationReady(AnalysisResult result);
+        default void onError(Exception e) { e.printStackTrace(); }
     }
+    public static class FftResult {
+        private final double[][] magnitude;
+        private final SpectralFeatures features;
+        private final int size;
 
-    private void initOnnx(String modelPath) {
-        try {
-            this.env = OrtEnvironment.getEnvironment();
-            this.session = env.createSession(modelPath, new OrtSession.SessionOptions());
-        } catch (Exception e) {
-            e.printStackTrace();
+        FftResult(double[][] magnitude, SpectralFeatures features, int size) {
+            this.magnitude = magnitude;
+            this.features  = features;
+            this.size      = size;
         }
+
+        public double[][] getMagnitude() { return magnitude; }
+
+        public SpectralFeatures getFeatures() { return features; }
+
+        public int getSize() { return size; }
     }
 
-    public void analyzeImage(final Uri imageUri, final AnalysisCallback callback) {
+    public void analyze(Bitmap bitmap,
+                        FftCallback fftCallback,
+                        ClassificationCallback classCallback) {
+        AtomicReference<Exception> errorRef = new AtomicReference<>();
         executor.execute(() -> {
             try {
-                InputStream imageStream = context.getContentResolver().openInputStream(imageUri);
-                Bitmap bitmap = BitmapFactory.decodeStream(imageStream);
-                if (bitmap == null) throw new IllegalArgumentException("Impossibile caricare l'immagine.");
+                int fftN = nextPowerOf2(
+                        Math.min(FFT_MAX_SIZE,
+                                Math.max(bitmap.getWidth(), bitmap.getHeight())));
 
-                // Cambia 256x256 con la dimensione esatta richiesta dal tuo modello .onnx
-                Bitmap resizedBitmap = Bitmap.createScaledBitmap(bitmap, 256, 256, true);
-                float[][] grayscaleMatrix = convertToGrayscaleMatrix(resizedBitmap);
+                Bitmap scaled = Bitmap.createScaledBitmap(bitmap, fftN, fftN, true);
+                float[][] gray = bitmapToGrayscale(scaled, fftN);
+                scaled.recycle();
 
-                // Calcolo FFT reale tramite JTransforms
-                float[] fftMagnitudeSpectrum = compute2DFFT(grayscaleMatrix);
+                double[][] mag  = computeFFT2DMagnitude(gray, fftN);
+                SpectralFeatures feat = extractFeatures(mag, fftN);
 
-                // Inferenza ONNX
-                float[] percentages = inferenceWithOnnx(fftMagnitudeSpectrum);
-
-                callback.onResult(percentages[0], percentages[1]);
+                FftResult fftResult = new FftResult(mag, feat, fftN);
+                mainHandler.post(() -> fftCallback.onFftReady(fftResult));
 
             } catch (Exception e) {
-                callback.onError(e);
+                errorRef.set(e);
+                mainHandler.post(() -> classCallback.onError(e));
+            }
+        });
+
+        executor.execute(() -> {
+            try {
+                int fftN = nextPowerOf2(
+                        Math.min(FFT_MAX_SIZE,
+                                Math.max(bitmap.getWidth(), bitmap.getHeight())));
+                Bitmap scaledForFeatures = Bitmap.createScaledBitmap(bitmap, fftN, fftN, true);
+                float[][] gray = bitmapToGrayscale(scaledForFeatures, fftN);
+                scaledForFeatures.recycle();
+                double[][] mag  = computeFFT2DMagnitude(gray, fftN);
+                SpectralFeatures feat = extractFeatures(mag, fftN);
+
+                AnalysisResult result = onnxClassifier.classify(bitmap, feat);
+
+                mainHandler.post(() -> {
+                    classCallback.onClassificationReady(result);
+                    postNotification(result);
+                });
+
+            } catch (Exception e) {
+                if (errorRef.get() == null) { // evita doppia callback errore
+                    mainHandler.post(() -> classCallback.onError(e));
+                }
             }
         });
     }
 
-    private float[][] convertToGrayscaleMatrix(Bitmap bitmap) {
-        int width = bitmap.getWidth();
-        int height = bitmap.getHeight();
-        float[][] matrix = new float[height][width];
-        int[] pixels = new int[width * height];
-
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
-
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int pixel = pixels[y * width + x];
-                int r = (pixel >> 16) & 0xff;
-                int g = (pixel >> 8) & 0xff;
-                int b = pixel & 0xff;
-                matrix[y][x] = 0.299f * r + 0.587f * g + 0.114f * b;
-            }
-        }
-        return matrix;
+    public void release() {
+        executor.shutdown();
+        if (onnxClassifier != null) onnxClassifier.release();
     }
 
-    private float[] compute2DFFT(float[][] input) {
-        int height = input.length;
-        int width = input[0].length;
-
-        // JTransforms richiede array 1D di dimensione (H * W * 2) per alternare Reale e Immaginario
-        float[] fftData = new float[height * width * 2];
-
-        for (int i = 0; i < height; i++) {
-            for (int j = 0; j < width; j++) {
-                fftData[2 * (i * width + j)] = input[i][j]; // Parte reale (pixel)
-                fftData[2 * (i * width + j) + 1] = 0.0f;    // Parte immaginaria
+    private float[][] bitmapToGrayscale(Bitmap bmp, int n) {
+        int[] pixels = new int[n * n];
+        bmp.getPixels(pixels, 0, n, 0, 0, n, n);
+        float[][] g = new float[n][n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) {
+                int p = pixels[y * n + x];
+                g[y][x] = (Color.red(p)   * 0.299f
+                        + Color.green(p) * 0.587f
+                        + Color.blue(p)  * 0.114f) / 255f;
             }
-        }
-
-        // Calcolo effettivo in-place della FFT
-        FloatFFT_2D fft2D = new FloatFFT_2D(height, width);
-        fft2D.complexForward(fftData);
-
-        // Estrazione dello spettro di magnitudo per il modello ONNX
-        float[] magnitude = new float[height * width];
-        for (int i = 0; i < magnitude.length; i++) {
-            float real = fftData[2 * i];
-            float imag = fftData[2 * i + 1];
-            magnitude[i] = (float) Math.sqrt(real * real + imag * imag);
-        }
-
-        return magnitude;
+        return g;
     }
 
-    private float[] inferenceWithOnnx(float[] fftInput) throws Exception {
-        if (session == null || env == null) throw new IllegalStateException("Modello ONNX non pronto.");
+    private double[][] computeFFT2DMagnitude(float[][] gray, int n) {
+        double[][] re = new double[n][n];
+        double[][] im = new double[n][n];
 
-        long[] shape = new long[]{1, fftInput.length};
-        FloatBuffer buffer = FloatBuffer.wrap(fftInput);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                re[y][x] = gray[y][x];
 
-        String inputName = session.getInputNames().iterator().next();
-        try (OnnxTensor inputTensor = OnnxTensor.createTensor(env, buffer, shape);
-             OrtSession.Result results = session.run(Collections.singletonMap(inputName, inputTensor))) {
-            float[][] outputValues = (float[][]) results.get(0).getValue();
+        double[] rBuf = new double[n], iBuf = new double[n];
+        for (int y = 0; y < n; y++) {
+            System.arraycopy(re[y], 0, rBuf, 0, n);
+            fft1D(rBuf, iBuf);
+            re[y] = rBuf.clone();
+            im[y] = iBuf.clone();
+            rBuf = new double[n]; iBuf = new double[n];
+        }
 
-            float realProb = outputValues[0][0];
-            float aiProb = outputValues[0][1];
+        double[] cR = new double[n], cI = new double[n];
+        for (int x = 0; x < n; x++) {
+            for (int y = 0; y < n; y++) { cR[y] = re[y][x]; cI[y] = im[y][x]; }
+            fft1D(cR, cI);
+            for (int y = 0; y < n; y++) { re[y][x] = cR[y]; im[y][x] = cI[y]; }
+            cR = new double[n]; cI = new double[n];
+        }
 
-            float total = realProb + aiProb;
-            if (total > 0) {
-                realProb = (realProb / total) * 100;
-                aiProb = (aiProb / total) * 100;
+        double[][] mag = new double[n][n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                mag[y][x] = Math.log1p(Math.hypot(re[y][x], im[y][x]));
+
+        return fftShift(mag, n);
+    }
+
+    private void fft1D(double[] re, double[] im) {
+        int n = re.length;
+        for (int i = 1, j = 0; i < n; i++) {
+            int bit = n >> 1;
+            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+            j ^= bit;
+            if (i < j) {
+                double t; t = re[i]; re[i] = re[j]; re[j] = t;
+                t = im[i]; im[i] = im[j]; im[j] = t;
             }
-
-            return new float[]{realProb, aiProb};
+        }
+        for (int len = 2; len <= n; len <<= 1) {
+            double ang = -2 * Math.PI / len;
+            double wR  = Math.cos(ang), wI = Math.sin(ang);
+            for (int i = 0; i < n; i += len) {
+                double uR = 1.0, uI = 0.0;
+                for (int j = 0; j < len / 2; j++) {
+                    int a = i + j, b = i + j + len / 2;
+                    double tR = uR * re[b] - uI * im[b];
+                    double tI = uR * im[b] + uI * re[b];
+                    re[b] = re[a] - tR; im[b] = im[a] - tI;
+                    re[a] += tR;        im[a] += tI;
+                    double nR = uR * wR - uI * wI;
+                    uI = uR * wI + uI * wR;
+                    uR = nR;
+                }
+            }
         }
     }
 
-    public void close() {
+    private double[][] fftShift(double[][] m, int n) {
+        double[][] s = new double[n][n];
+        int h = n / 2;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                s[(y + h) % n][(x + h) % n] = m[y][x];
+        return s;
+    }
+
+    static class SpectralFeatures {
+        double highFreqRatio;
+        double spectralFlatness;
+        double peakToAvgRatio;
+    }
+
+    private SpectralFeatures extractFeatures(double[][] mag, int n) {
+        SpectralFeatures f = new SpectralFeatures();
+        int cx = n / 2, cy = n / 2;
+        double total = 0, hfE = 0, logSum = 0, valSum = 0, peak = 0;
+        double lowR = n * 0.10, hiR = n * 0.35;
+        int cnt = 0;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) {
+                double v = mag[y][x];
+                double r = Math.hypot(x - cx, y - cy);
+                total += v;
+                if (r > lowR && r < hiR) hfE += v;
+                if (v > 1e-10) { logSum += Math.log(v); valSum += v; cnt++; }
+                if (v > peak) peak = v;
+            }
+        f.highFreqRatio    = total > 0 ? hfE / total : 0;
+        double avg         = cnt > 0 ? valSum / cnt : 1;
+        f.spectralFlatness = Math.exp(logSum / Math.max(cnt, 1)) / avg;
+        f.peakToAvgRatio   = avg > 0 ? peak / avg : 0;
+        return f;
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("Risultati analisi immagine AI/reale");
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.createNotificationChannel(ch);
+        }
+    }
+
+    private void postNotification(AnalysisResult result) {
+        Intent intent = new Intent(context, resultActivityClass);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.putExtra("real_percent",      result.getRealPercent());
+        intent.putExtra("ai_percent",        result.getAiPercent());
+        intent.putExtra("method",            result.getMethod());
+        intent.putExtra("high_freq_ratio",   result.getHighFreqRatio());
+        intent.putExtra("spectral_flatness", result.getSpectralFlatness());
+        intent.putExtra("peak_to_avg_ratio", result.getPeakToAvgRatio());
+
+        PendingIntent pi = PendingIntent.getActivity(
+                context, NOTIF_ID, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        String label = result.getAiPercent() >= 50f ? "AI-generated" : "Reale";
+        String body  = String.format("%.0f%% reale  •  %.0f%% AI  [%s]",
+                result.getRealPercent(), result.getAiPercent(), result.getMethod());
+
+        NotificationCompat.Builder notif =
+                new NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(android.R.drawable.ic_menu_gallery)
+                        .setContentTitle("Analisi completata: " + label)
+                        .setContentText(body)
+                        .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                        .setContentIntent(pi)
+                        .setAutoCancel(true);
+
         try {
-            if (session != null) {
-                session.close();
-            }
-            if (env != null) {
-                env.close();
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        } finally {
-            executor.shutdown();
+            NotificationManagerCompat.from(context).notify(NOTIF_ID, notif.build());
+        } catch (SecurityException ignored) {
         }
+    }
+
+    private static int nextPowerOf2(int n) {
+        int p = 1; while (p < n) p <<= 1; return p;
     }
 }
