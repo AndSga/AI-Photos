@@ -62,60 +62,66 @@ public class ImageAnalyzer {
         }
 
         public double[][] getMagnitude() { return magnitude; }
-
         public SpectralFeatures getFeatures() { return features; }
-
         public int getSize() { return size; }
+
+        // Stima "senza AI", basata solo sulle 3 metriche spettrali.
+        // Soglie empiriche: vanno calibrate su un tuo set di foto reali/AI note.
+        public float estimateAiPercent() {
+            double hfScore   = clamp((features.highFreqRatio   - 0.15) / (0.45 - 0.15), 0, 1);
+            double flatScore = clamp((features.spectralFlatness - 0.05) / (0.30 - 0.05), 0, 1);
+            double peakScore = clamp((features.peakToAvgRatio   - 5.0)  / (40.0 - 5.0), 0, 1);
+            double score = 0.4 * hfScore + 0.35 * flatScore + 0.25 * peakScore;
+            return (float) (score * 100.0);
+        }
+
+        private static double clamp(double v, double lo, double hi) {
+            return Math.max(lo, Math.min(hi, v));
+        }
     }
 
     public void analyze(Bitmap bitmap,
                         FftCallback fftCallback,
                         ClassificationCallback classCallback) {
-        AtomicReference<Exception> errorRef = new AtomicReference<>();
         executor.execute(() -> {
             try {
                 int fftN = nextPowerOf2(
-                        Math.min(FFT_MAX_SIZE,
-                                Math.max(bitmap.getWidth(), bitmap.getHeight())));
-
+                        Math.min(FFT_MAX_SIZE, Math.max(bitmap.getWidth(), bitmap.getHeight())));
                 Bitmap scaled = Bitmap.createScaledBitmap(bitmap, fftN, fftN, true);
                 float[][] gray = bitmapToGrayscale(scaled, fftN);
                 scaled.recycle();
 
-                double[][] mag  = computeFFT2DMagnitude(gray, fftN);
+                double[][] mag = computeFFT2DMagnitude(gray, fftN);
                 SpectralFeatures feat = extractFeatures(mag, fftN);
-
                 FftResult fftResult = new FftResult(mag, feat, fftN);
+
                 mainHandler.post(() -> fftCallback.onFftReady(fftResult));
 
-            } catch (Exception e) {
-                errorRef.set(e);
-                mainHandler.post(() -> classCallback.onError(e));
-            }
-        });
-
-        executor.execute(() -> {
-            try {
-                int fftN = nextPowerOf2(
-                        Math.min(FFT_MAX_SIZE,
-                                Math.max(bitmap.getWidth(), bitmap.getHeight())));
-                Bitmap scaledForFeatures = Bitmap.createScaledBitmap(bitmap, fftN, fftN, true);
-                float[][] gray = bitmapToGrayscale(scaledForFeatures, fftN);
-                scaledForFeatures.recycle();
-                double[][] mag  = computeFFT2DMagnitude(gray, fftN);
-                SpectralFeatures feat = extractFeatures(mag, fftN);
-
-                AnalysisResult result = onnxClassifier.classify(bitmap, feat);
-
+                // 1) Prima battuta: verdetto SOLO dalla FFT (come richiesto dalle specifiche)
+                float aiFromFft = fftResult.estimateAiPercent();
+                AnalysisResult fftOnly = new AnalysisResult(
+                        100f - aiFromFft, aiFromFft, "FFT",
+                        feat.highFreqRatio, feat.spectralFlatness, feat.peakToAvgRatio);
                 mainHandler.post(() -> {
-                    classCallback.onClassificationReady(result);
-                    postNotification(result);
+                    classCallback.onClassificationReady(fftOnly);
+                    postNotification(fftOnly);
                 });
 
-            } catch (Exception e) {
-                if (errorRef.get() == null) { // evita doppia callback errore
-                    mainHandler.post(() -> classCallback.onError(e));
+                // 2) Se il modello ONNX è disponibile, rifinisce il risultato (opzionale)
+                if (onnxClassifier != null) {
+                    try {
+                        AnalysisResult onnxResult = onnxClassifier.classify(bitmap, feat);
+                        mainHandler.post(() -> {
+                            classCallback.onClassificationReady(onnxResult);
+                            postNotification(onnxResult);
+                        });
+                    } catch (Exception e) {
+                        e.printStackTrace(); // ONNX opzionale: resta valido il risultato FFT già mostrato
+                    }
                 }
+
+            } catch (Exception e) {
+                mainHandler.post(() -> classCallback.onError(e));
             }
         });
     }
