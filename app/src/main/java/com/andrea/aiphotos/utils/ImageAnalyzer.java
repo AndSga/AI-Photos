@@ -10,14 +10,15 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicReference;
+
+import org.jtransforms.fft.DoubleFFT_2D;
 
 public class ImageAnalyzer {
     private static final String CHANNEL_ID   = "image_analysis_channel";
@@ -30,9 +31,10 @@ public class ImageAnalyzer {
     private final Class<?>        resultActivityClass;
     private final OnnxClassifier  onnxClassifier;
 
-    // Pool con 2 thread: uno per FFT, uno per ONNX
-    private final ExecutorService executor    = Executors.newFixedThreadPool(2);
+    private final ExecutorService executor    = Executors.newSingleThreadExecutor();
     private final Handler         mainHandler = new Handler(Looper.getMainLooper());
+
+    private static final String TAG = "ImageAnalyzer";
 
     public ImageAnalyzer(Context context,
                          Class<?> resultActivityClass,
@@ -48,7 +50,9 @@ public class ImageAnalyzer {
 
     public interface ClassificationCallback {
         void onClassificationReady(AnalysisResult result);
-        default void onError(Exception e) { e.printStackTrace(); }
+        default void onError(Exception e) {
+            Log.w(TAG, "Errore: ", e);
+        }
     }
     public static class FftResult {
         private final double[][] magnitude;
@@ -62,13 +66,10 @@ public class ImageAnalyzer {
         }
 
         public double[][] getMagnitude() { return magnitude; }
-        public SpectralFeatures getFeatures() { return features; }
         public int getSize() { return size; }
 
-        // Stima "senza AI", basata solo sulle 3 metriche spettrali.
-        // Soglie empiriche: vanno calibrate su un tuo set di foto reali/AI note.
         public float estimateAiPercent() {
-            double hfScore   = clamp((features.highFreqRatio   - 0.15) / (0.45 - 0.15), 0, 1);
+            double hfScore = clamp((features.highFreqRatio   - 0.15) / (0.45 - 0.15), 0, 1);
             double flatScore = clamp((features.spectralFlatness - 0.05) / (0.30 - 0.05), 0, 1);
             double peakScore = clamp((features.peakToAvgRatio   - 5.0)  / (40.0 - 5.0), 0, 1);
             double score = 0.4 * hfScore + 0.35 * flatScore + 0.25 * peakScore;
@@ -97,26 +98,23 @@ public class ImageAnalyzer {
 
                 mainHandler.post(() -> fftCallback.onFftReady(fftResult));
 
-                // 1) Prima battuta: verdetto SOLO dalla FFT (come richiesto dalle specifiche)
                 float aiFromFft = fftResult.estimateAiPercent();
                 AnalysisResult fftOnly = new AnalysisResult(
-                        100f - aiFromFft, aiFromFft, "FFT",
-                        feat.highFreqRatio, feat.spectralFlatness, feat.peakToAvgRatio);
+                        100f - aiFromFft, aiFromFft, "FFT");
                 mainHandler.post(() -> {
                     classCallback.onClassificationReady(fftOnly);
                     postNotification(fftOnly);
                 });
 
-                // 2) Se il modello ONNX è disponibile, rifinisce il risultato (opzionale)
                 if (onnxClassifier != null) {
                     try {
-                        AnalysisResult onnxResult = onnxClassifier.classify(bitmap, feat);
+                        AnalysisResult onnxResult = onnxClassifier.classify(bitmap);
                         mainHandler.post(() -> {
                             classCallback.onClassificationReady(onnxResult);
                             postNotification(onnxResult);
                         });
                     } catch (Exception e) {
-                        e.printStackTrace(); // ONNX opzionale: resta valido il risultato FFT già mostrato
+                        Log.w(TAG, "Errore: ", e);
                     }
                 }
 
@@ -146,66 +144,23 @@ public class ImageAnalyzer {
     }
 
     private double[][] computeFFT2DMagnitude(float[][] gray, int n) {
-        double[][] re = new double[n][n];
-        double[][] im = new double[n][n];
-
+        double[][] data = new double[n][2 * n];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
-                re[y][x] = gray[y][x];
+                data[y][2 * x] = gray[y][x];
 
-        double[] rBuf = new double[n], iBuf = new double[n];
-        for (int y = 0; y < n; y++) {
-            System.arraycopy(re[y], 0, rBuf, 0, n);
-            fft1D(rBuf, iBuf);
-            re[y] = rBuf.clone();
-            im[y] = iBuf.clone();
-            rBuf = new double[n]; iBuf = new double[n];
-        }
-
-        double[] cR = new double[n], cI = new double[n];
-        for (int x = 0; x < n; x++) {
-            for (int y = 0; y < n; y++) { cR[y] = re[y][x]; cI[y] = im[y][x]; }
-            fft1D(cR, cI);
-            for (int y = 0; y < n; y++) { re[y][x] = cR[y]; im[y][x] = cI[y]; }
-            cR = new double[n]; cI = new double[n];
-        }
+        DoubleFFT_2D fft = new DoubleFFT_2D(n, n);
+        fft.complexForward(data);
 
         double[][] mag = new double[n][n];
         for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-                mag[y][x] = Math.log1p(Math.hypot(re[y][x], im[y][x]));
+            for (int x = 0; x < n; x++) {
+                double re = data[y][2 * x];
+                double im = data[y][2 * x + 1];
+                mag[y][x] = Math.log1p(Math.hypot(re, im));
+            }
 
         return fftShift(mag, n);
-    }
-
-    private void fft1D(double[] re, double[] im) {
-        int n = re.length;
-        for (int i = 1, j = 0; i < n; i++) {
-            int bit = n >> 1;
-            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
-            j ^= bit;
-            if (i < j) {
-                double t; t = re[i]; re[i] = re[j]; re[j] = t;
-                t = im[i]; im[i] = im[j]; im[j] = t;
-            }
-        }
-        for (int len = 2; len <= n; len <<= 1) {
-            double ang = -2 * Math.PI / len;
-            double wR  = Math.cos(ang), wI = Math.sin(ang);
-            for (int i = 0; i < n; i += len) {
-                double uR = 1.0, uI = 0.0;
-                for (int j = 0; j < len / 2; j++) {
-                    int a = i + j, b = i + j + len / 2;
-                    double tR = uR * re[b] - uI * im[b];
-                    double tI = uR * im[b] + uI * re[b];
-                    re[b] = re[a] - tR; im[b] = im[a] - tI;
-                    re[a] += tR;        im[a] += tI;
-                    double nR = uR * wR - uI * wI;
-                    uI = uR * wI + uI * wR;
-                    uR = nR;
-                }
-            }
-        }
     }
 
     private double[][] fftShift(double[][] m, int n) {
@@ -225,14 +180,20 @@ public class ImageAnalyzer {
 
     private SpectralFeatures extractFeatures(double[][] mag, int n) {
         SpectralFeatures f = new SpectralFeatures();
-        int cx = n / 2, cy = n / 2;
-        double total = 0, hfE = 0, logSum = 0, valSum = 0, peak = 0;
-        double lowR = n * 0.10, hiR = n * 0.35;
+        int cx = n / 2;
+        int cy = n / 2;
+        double total = 0;
+        double hfE = 0;
+        double logSum = 0;
+        double valSum = 0;
+        double peak = 0;
+        double lowR = n * 0.10;
+        double hiR = n * 0.35;
         int cnt = 0;
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++) {
                 double v = mag[y][x];
-                double r = Math.hypot(x - cx, y - cy);
+                double r = Math.hypot(x - (double)cx, y - (double)cy);
                 total += v;
                 if (r > lowR && r < hiR) hfE += v;
                 if (v > 1e-10) { logSum += Math.log(v); valSum += v; cnt++; }
@@ -259,38 +220,32 @@ public class ImageAnalyzer {
     private void postNotification(AnalysisResult result) {
         Intent intent = new Intent(context, resultActivityClass);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        intent.putExtra("real_percent",      result.getRealPercent());
-        intent.putExtra("ai_percent",        result.getAiPercent());
-        intent.putExtra("method",            result.getMethod());
-        intent.putExtra("high_freq_ratio",   result.getHighFreqRatio());
-        intent.putExtra("spectral_flatness", result.getSpectralFlatness());
-        intent.putExtra("peak_to_avg_ratio", result.getPeakToAvgRatio());
+        intent.putExtra("real_percent", result.getRealPercent());
+        intent.putExtra("ai_percent", result.getAiPercent());
+        intent.putExtra("method", result.getMethod());
 
         PendingIntent pi = PendingIntent.getActivity(
                 context, NOTIF_ID, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        String label = result.getAiPercent() >= 50f ? "AI-generated" : "Reale";
-        String body  = String.format("%.0f%% reale  •  %.0f%% AI  [%s]",
-                result.getRealPercent(), result.getAiPercent(), result.getMethod());
-
         NotificationCompat.Builder notif =
                 new NotificationCompat.Builder(context, CHANNEL_ID)
                         .setSmallIcon(android.R.drawable.ic_menu_gallery)
-                        .setContentTitle("Analisi completata: " + label)
-                        .setContentText(body)
-                        .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                        .setContentTitle("Analisi completata")
                         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                         .setContentIntent(pi)
                         .setAutoCancel(true);
 
         try {
             NotificationManagerCompat.from(context).notify(NOTIF_ID, notif.build());
-        } catch (SecurityException ignored) {
+        } catch (SecurityException e) {
+            Log.w(TAG, "Errore: ", e);
         }
     }
 
     private static int nextPowerOf2(int n) {
-        int p = 1; while (p < n) p <<= 1; return p;
+        int p = 1;
+        while (p < n) p <<= 1;
+        return p;
     }
 }

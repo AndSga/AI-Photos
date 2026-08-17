@@ -63,18 +63,25 @@ public class CheckActivity extends AppCompatActivity {
         if (bitmap == null) {
             Toast.makeText(this, "Errore caricamento immagine", Toast.LENGTH_SHORT).show();
         } else {
+            final StringBuilder testoRisultato = new StringBuilder();
+
             analyzer.analyze(
                     bitmap,
                     fftResult -> FftRenderer.render(fftResult, fftView),
                     classResult -> {
-                        String textReal = String.format("%.0f%% Reale", classResult.getRealPercent());
-                        String textAi   = String.format("%.0f%% AI", classResult.getAiPercent());
-                        String esito    = classResult.getAiPercent() > classResult.getRealPercent()
-                                ? "AI GENERATED" : "REAL PHOTO";
+                        String riga = String.format("%s - %.0f%% Reale - %.0f%% AI",
+                                classResult.getMethod(), classResult.getRealPercent(), classResult.getAiPercent());
 
-                        classificationTextView.setText(String.format(
-                                "Esito (%s): %s\n%s - %s",
-                                classResult.getMethod(), esito, textReal, textAi));
+                        if(("FFT").equals(classResult.getMethod())){
+                            String esito = classResult.getAiPercent() > classResult.getRealPercent() ? "AI Generated" : "REAL Photo";
+                            testoRisultato.setLength(0);
+                            testoRisultato.append("Esito: ").append(esito).append('\n').append(riga);
+                        } else {
+                            String esito = classResult.getAiPercent() > classResult.getRealPercent() ? "AI Generated" : "REAL Photo";
+                            testoRisultato.append("\n\n\n(ausilio modello AI): \n Esito: ").append(esito).append('\n').append(riga);
+                        }
+
+                        classificationTextView.setText(testoRisultato.toString());
                     }
             );
         }
@@ -121,8 +128,8 @@ public class CheckActivity extends AppCompatActivity {
             }
             return bitmap;
 
-        } catch (IOException e) {
-            Log.e(TAG, "Input Stream", e);
+        } catch (Exception | OutOfMemoryError e) {
+            Log.w(TAG, "Impossibile leggere l'immagine selezionata", e);
             return null;
         }
     }

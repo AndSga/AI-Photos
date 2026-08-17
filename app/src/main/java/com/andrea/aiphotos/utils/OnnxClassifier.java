@@ -2,14 +2,17 @@ package com.andrea.aiphotos.utils;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.util.Log;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
+import ai.onnxruntime.providers.NNAPIFlags;
 
 import java.io.InputStream;
 import java.nio.FloatBuffer;
 import java.util.Collections;
+import java.util.EnumSet;
 
 public class OnnxClassifier {
     public static final int INPUT_H = 224;
@@ -18,6 +21,7 @@ public class OnnxClassifier {
     private static final String INPUT_NAME  = "input";
 
     private static final String OUTPUT_NAME = "output";
+    private static final String TAG = "ONNXClassifier";
 
     private static final float[] MEAN = { 0.485f, 0.456f, 0.406f };
     private static final float[] STD  = { 0.229f, 0.224f, 0.225f };
@@ -31,12 +35,17 @@ public class OnnxClassifier {
         opts.setIntraOpNumThreads(2);
         opts.setInterOpNumThreads(1);
 
+        try{
+            opts.addNnapi(EnumSet.of(NNAPIFlags.CPU_DISABLED));
+        } catch (Exception e) {
+            Log.w(TAG, "NNAPI non disponibile su questo dispositivo, si userà solo la CPU", e);
+        }
+
         byte[] modelBytes = readAsset(context, assetPath);
         session = env.createSession(modelBytes, opts);
     }
 
-    public AnalysisResult classify(Bitmap original,
-                                   ImageAnalyzer.SpectralFeatures fftFeats) throws Exception {
+    public AnalysisResult classify(Bitmap original) throws Exception {
 
         Bitmap resized = Bitmap.createScaledBitmap(original, INPUT_W, INPUT_H, true);
 
@@ -62,20 +71,18 @@ public class OnnxClassifier {
         float aiPercent   = probs[1] * 100f;
 
         return new AnalysisResult(
-                realPercent, aiPercent, "ONNX_EfficientNetB0",
-                fftFeats.highFreqRatio,
-                fftFeats.spectralFlatness,
-                fftFeats.peakToAvgRatio
+                realPercent, aiPercent, "ONNX_EfficientNetB0"
         );
     }
 
     public void release() {
-        try { if (session != null) session.close(); } catch (Exception ignored) {}
-        try { if (env     != null) env.close();     } catch (Exception ignored) {}
+        try {if (session != null) session.close();} catch (Exception e) {Log.w(TAG, "Errore: ", e);}
+        try {if (env != null) env.close();} catch (Exception e) {Log.w(TAG, "Errore: ", e);}
     }
 
     private float[] buildInputTensor(Bitmap bmp) {
-        int h = bmp.getHeight(), w = bmp.getWidth();
+        int h = bmp.getHeight();
+        int w = bmp.getWidth();
         int[] pixels = new int[h * w];
         bmp.getPixels(pixels, 0, w, 0, 0, w, h);
 

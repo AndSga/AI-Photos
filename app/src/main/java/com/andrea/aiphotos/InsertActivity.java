@@ -1,8 +1,11 @@
 package com.andrea.aiphotos;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -12,6 +15,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -19,17 +23,26 @@ import androidx.core.view.WindowInsetsCompat;
 public class InsertActivity extends AppCompatActivity {
 
     private ImageView imgPreview;
-    private Button btnInsert;
-    private Button btnStartCheck;
 
     private ActivityResultLauncher<Intent> galleryLauncher;
     private Uri imgUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Button btnInsert;
+        Button btnStartCheck;
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_insert);
+
+        ActivityResultLauncher<String> permissionLauncher;
+        permissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if(granted) openGallery();
+                    else Toast.makeText(this, "Permesso negato", Toast.LENGTH_SHORT).show();
+                }
+        );
 
         galleryLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
@@ -44,7 +57,15 @@ public class InsertActivity extends AppCompatActivity {
 
         btnInsert = findViewById(R.id.btnInsert);
         btnInsert.setOnClickListener(v -> {
-            openGallery();
+            String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    ? Manifest.permission.READ_MEDIA_IMAGES
+                    : Manifest.permission.READ_EXTERNAL_STORAGE;
+
+            if(ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED){
+                openGallery();
+            } else{
+                permissionLauncher.launch(permission);
+            }
         });
 
         btnStartCheck = findViewById(R.id.btnStartCheck);

@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.widget.ImageView;
 
 public class FftRenderer {
+    private FftRenderer() {}
 
     private static final int[][] MAGMA = {
             {  0,   0,   4 },   // 0.0  – nero quasi puro
@@ -25,17 +26,13 @@ public class FftRenderer {
 
     public static void render(ImageAnalyzer.FftResult fftResult, ImageView target) {
         Bitmap bmp = toBitmap(fftResult.getMagnitude(), fftResult.getSize());
-        Bitmap annotated = annotate(bmp, fftResult.getFeatures());
+        Bitmap annotated = annotate(bmp);
         target.setImageBitmap(annotated);
     }
 
-    public static Bitmap toBitmap(ImageAnalyzer.FftResult fftResult) {
-        return toBitmap(fftResult.getMagnitude(), fftResult.getSize());
-    }
-
     private static Bitmap toBitmap(double[][] mag, int n) {
-        // 1. Trova min e max per normalizzare
-        double min = Double.MAX_VALUE, max = Double.MIN_VALUE;
+        double min = Double.MAX_VALUE;
+        double max = Double.MIN_VALUE;
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++) {
                 double v = mag[y][x];
@@ -44,7 +41,6 @@ public class FftRenderer {
             }
         double range = (max - min) > 1e-10 ? (max - min) : 1.0;
 
-        // 2. Crea bitmap e colora ogni pixel
         int[] pixels = new int[n * n];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++) {
@@ -55,62 +51,38 @@ public class FftRenderer {
         return Bitmap.createBitmap(pixels, n, n, Bitmap.Config.ARGB_8888);
     }
 
-    private static Bitmap annotate(Bitmap src,
-                                   ImageAnalyzer.SpectralFeatures feat) {
+    private static Bitmap annotate(Bitmap src) {
         int n = src.getWidth();
 
-        // Crea copia mutabile
         Bitmap out = src.copy(Bitmap.Config.ARGB_8888, true);
         Canvas  canvas = new Canvas(out);
         Paint   paint  = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        float cx = n / 2f, cy = n / 2f;
+        float cx = n / 2f;
+        float cy = n / 2f;
 
-        // Cerchio separatore BF/AF (raggio = 10% * n/2 = il lowR della FFT)
         float rLow  = n * 0.10f;
         float rHigh = n * 0.35f;
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.5f);
         paint.setColor(Color.argb(180, 255, 255, 255));
-        // Cerchio bassa frequenza
         setDash(paint, 6f, 4f);
         canvas.drawCircle(cx, cy, rLow, paint);
-        // Cerchio alta frequenza
         setDash(paint, 4f, 6f);
         canvas.drawCircle(cx, cy, rHigh, paint);
 
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
 
-        // Etichetta "DC" al centro
         float textSz = n * 0.045f;
         paint.setTextSize(textSz);
         paint.setTypeface(Typeface.MONOSPACE);
         paint.setColor(Color.WHITE);
         canvas.drawText("DC", cx + 4, cy - 4, paint);
 
-        // Etichetta "HF" sul bordo del cerchio esterno
         paint.setColor(Color.argb(200, 255, 220, 100));
         canvas.drawText("HF", cx + rHigh + 4, cy, paint);
-
-        // Banda di feature in basso
-        float barH   = n * 0.14f;
-        float barTop = n - barH;
-        paint.setColor(Color.argb(160, 0, 0, 0));
-        canvas.drawRect(0, barTop, n, n, paint);
-
-        paint.setColor(Color.WHITE);
-        paint.setTextSize(n * 0.038f);
-        float lineH = n * 0.044f;
-        float tx = n * 0.03f;
-
-        canvas.drawText(String.format("HFR  %.3f", feat.highFreqRatio),
-                tx, barTop + lineH, paint);
-        canvas.drawText(String.format("SF   %.3f", feat.spectralFlatness),
-                tx, barTop + lineH * 2, paint);
-        canvas.drawText(String.format("PAR  %.1f",  feat.peakToAvgRatio),
-                tx, barTop + lineH * 3, paint);
 
         return out;
     }
