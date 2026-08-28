@@ -20,11 +20,12 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-public class InsertActivity extends AppCompatActivity {
+public class InsertActivity extends BaseActivity {
 
     private ImageView imgPreview;
 
     private ActivityResultLauncher<Intent> galleryLauncher;
+    private ActivityResultLauncher<String> permissionLauncher;
     private Uri imgUri;
 
     @Override
@@ -35,7 +36,6 @@ public class InsertActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_insert);
 
-        ActivityResultLauncher<String> permissionLauncher;
         permissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
                 granted -> {
@@ -57,16 +57,13 @@ public class InsertActivity extends AppCompatActivity {
 
         btnInsert = findViewById(R.id.btnInsert);
         btnInsert.setOnClickListener(v -> {
-            String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    ? Manifest.permission.READ_MEDIA_IMAGES
-                    : Manifest.permission.READ_EXTERNAL_STORAGE;
-
-            if(ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED){
-                openGallery();
-            } else{
-                permissionLauncher.launch(permission);
-            }
+            checkPermission();
         });
+
+        boolean open = getIntent().getBooleanExtra("OPEN_GALLERY", false);
+        if(open && savedInstanceState == null){
+            checkPermission();
+        }
 
         btnStartCheck = findViewById(R.id.btnStartCheck);
         btnStartCheck.setOnClickListener(v ->{
@@ -84,6 +81,18 @@ public class InsertActivity extends AppCompatActivity {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
+    }
+
+    private void checkPermission(){
+        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? Manifest.permission.READ_MEDIA_IMAGES
+                : Manifest.permission.READ_EXTERNAL_STORAGE;
+
+        if(ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED){
+            openGallery();
+        } else{
+            permissionLauncher.launch(permission);
+        }
     }
 
     private void openGallery() {

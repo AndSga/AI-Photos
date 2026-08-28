@@ -9,29 +9,11 @@
     android:clipToPadding="false"
     tools:context=".MainActivity">
 
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/accessLogo"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:src="@drawable/logo_aiphotos"
-        android:adjustViewBounds="true"
-        android:contentDescription="@string/app_name"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintWidth_percent="0.5"
-        android:layout_marginTop="20dp"
-        app:shapeAppearanceOverlay="@style/RoundedCorners"
-        app:strokeColor="#467fa5"
-        app:strokeWidth="3.5dp"
-        android:padding="3.5dp"
-        app:contentPadding="3.5dp"/>
-
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/accessEmailField"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        app:layout_constraintTop_toBottomOf="@id/accessLogo"
+        app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toTopOf="@id/accessPassField"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

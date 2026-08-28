@@ -21,7 +21,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.textfield.TextInputLayout;
 
-public class OtpVerifyActivity extends AppCompatActivity {
+public class OtpVerifyActivity extends BaseActivity {
 
     private EditText otpCode;
     private TextInputLayout otpLayout;

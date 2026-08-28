@@ -20,7 +20,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.andrea.aiphotos.model.User;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends BaseActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

@@ -28,7 +28,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-public class CheckActivity extends AppCompatActivity {
+public class CheckActivity extends BaseActivity {
 
     private static final String MODEL_ASSET_PATH = "models/EfficientNet-B0.onnx";
     private ImageAnalyzer analyzer;
@@ -89,6 +89,7 @@ public class CheckActivity extends AppCompatActivity {
         Button button = findViewById(R.id.btnInsertNew);
         button.setOnClickListener(v -> {
             Intent intent = new Intent(this, InsertActivity.class);
+            intent.putExtra("OPEN_GALLERY", true);
             startActivity(intent);
             finish();
         });

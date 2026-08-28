@@ -15,7 +15,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.andrea.aiphotos.model.User;
 
-public class SignUpActivity extends AppCompatActivity {
+public class SignUpActivity extends BaseActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
