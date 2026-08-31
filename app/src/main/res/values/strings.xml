@@ -3,4 +3,7 @@
     <string name="forgot_pass">
         Inserire una email valida dove ricevere un codice di verifica per l\'inserimento di una nuova password.
     </string>
+    <string name="insert_img">
+        Inserire un\'immagine dalla galleria per effettuare la classificazione.
+    </string>
 </resources>

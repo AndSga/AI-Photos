@@ -64,25 +64,19 @@ public class FftRenderer {
         float rLow  = n * 0.10f;
         float rHigh = n * 0.35f;
 
+
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.5f);
         paint.setColor(Color.argb(180, 255, 255, 255));
+        /*
         setDash(paint, 6f, 4f);
         canvas.drawCircle(cx, cy, rLow, paint);
         setDash(paint, 4f, 6f);
         canvas.drawCircle(cx, cy, rHigh, paint);
-
+*/
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
 
-        float textSz = n * 0.045f;
-        paint.setTextSize(textSz);
-        paint.setTypeface(Typeface.MONOSPACE);
-        paint.setColor(Color.WHITE);
-        canvas.drawText("DC", cx + 4, cy - 4, paint);
-
-        paint.setColor(Color.argb(200, 255, 220, 100));
-        canvas.drawText("HF", cx + rHigh + 4, cy, paint);
 
         return out;
     }
