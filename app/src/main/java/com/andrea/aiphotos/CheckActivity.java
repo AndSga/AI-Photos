@@ -7,6 +7,8 @@ import android.graphics.Matrix;
 import androidx.exifinterface.media.ExifInterface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -14,11 +16,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.andrea.aiphotos.utils.AnalysisResult;
 import com.andrea.aiphotos.utils.FftRenderer;
 import com.andrea.aiphotos.utils.ImageAnalyzer;
 import com.andrea.aiphotos.utils.OnnxClassifier;
@@ -27,6 +29,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class CheckActivity extends BaseActivity {
 
@@ -34,57 +38,21 @@ public class CheckActivity extends BaseActivity {
     private ImageAnalyzer analyzer;
 
     private static final String TAG = "CheckActivity";
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private ImageView fftView;
+    private TextView classificationTextView;
+    private final StringBuilder testoRisultato = new StringBuilder();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        ImageView fftView;
-        TextView classificationTextView;
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_check);
 
         fftView = findViewById(R.id.fftView);
         classificationTextView = findViewById(R.id.classification);
-
-        // Modello ONNX opzionale: se manca/non carica, si procede solo con la FFT
-        OnnxClassifier onnx = null;
-        try {
-            onnx = new OnnxClassifier(this, MODEL_ASSET_PATH);
-        } catch (Exception e) {
-            Log.e(TAG, "ONNX classifier", e);
-            Toast.makeText(this, "Modello AI non disponibile: uso solo l'analisi spettrale", Toast.LENGTH_SHORT).show();
-        }
-
-        analyzer = new ImageAnalyzer(this, CheckActivity.class, onnx);
-
-        String imageUri = getIntent().getStringExtra("uri");
-        Bitmap bitmap = loadAndOrientBitmap(imageUri);
-
-        if (bitmap == null) {
-            Toast.makeText(this, "Errore caricamento immagine", Toast.LENGTH_SHORT).show();
-        } else {
-            final StringBuilder testoRisultato = new StringBuilder();
-
-            analyzer.analyze(
-                    bitmap,
-                    fftResult -> FftRenderer.render(fftResult, fftView),
-                    classResult -> {
-                        String riga = String.format("%s - %.0f%% Reale - %.0f%% AI",
-                                classResult.getMethod(), classResult.getRealPercent(), classResult.getAiPercent());
-
-                        if(("FFT").equals(classResult.getMethod())){
-                            String esito = classResult.getAiPercent() > classResult.getRealPercent() ? "AI Generated" : "REAL Photo";
-                            testoRisultato.setLength(0);
-                            testoRisultato.append("Esito: ").append(esito).append('\n').append(riga);
-                        } else {
-                            String esito = classResult.getAiPercent() > classResult.getRealPercent() ? "AI Generated" : "REAL Photo";
-                            testoRisultato.append("\n\n\n(ausilio modello AI): \n Esito: ").append(esito).append('\n').append(riga);
-                        }
-
-                        classificationTextView.setText(testoRisultato.toString());
-                    }
-            );
-        }
 
         Button button = findViewById(R.id.btnInsertNew);
         button.setOnClickListener(v -> {
@@ -99,6 +67,77 @@ public class CheckActivity extends BaseActivity {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
+
+        String imageUri = getIntent().getStringExtra("uri");
+        initModelAndProcessImage(imageUri);
+    }
+
+    private void initModelAndProcessImage(String imageUri){
+        if(imageUri == null){
+            Toast.makeText(this, "Nessuna immagine caricata", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        ioExecutor.execute(() -> {
+            OnnxClassifier onnx = null;
+            try {
+                onnx = new OnnxClassifier(this, MODEL_ASSET_PATH);
+            } catch (Exception e){
+                Log.e(TAG, "ONNX init failure", e);
+            }
+
+            analyzer = new ImageAnalyzer(this, CheckActivity.class, onnx);
+            Bitmap bitmap = loadAndOrientBitmap(imageUri);
+
+            if (bitmap == null){
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, "Errore caricamento immagine", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return;
+            }
+
+            analyzeImage(analyzer, bitmap);
+        });
+    }
+
+    private void analyzeImage(ImageAnalyzer analyzer, Bitmap bitmap){
+        analyzer.analyze(
+            bitmap,
+            fftResult -> {
+                if (isFinishing() || isDestroyed()) return;
+                FftRenderer.render(fftResult, fftView);
+            },
+            new ImageAnalyzer.ClassificationCallback() {
+                @Override
+                public void onClassificationReady(AnalysisResult result) {
+                    if (isFinishing() || isDestroyed()) return;
+                    updateUiResult(result);
+                }
+
+                @Override
+                public void onError(Exception e) {
+                    if (isFinishing() || isDestroyed()) return;
+                    Toast.makeText(CheckActivity.this, "Errore: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            }
+        );
+    }
+
+    private void updateUiResult(AnalysisResult classResult){
+        String riga = String.format("%s - %.0f%% Reale - %.0f%% AI",
+                classResult.getMethod(), classResult.getRealPercent(), classResult.getAiPercent());
+
+        String esito = classResult.getAiPercent() > classResult.getRealPercent() ? "AI Generated" : "REAL Photo";
+        if ("FFT".equals(classResult.getMethod())) {
+            testoRisultato.setLength(0);
+            testoRisultato.append("Esito: ").append(esito).append('\n').append(riga);
+        } else {
+            testoRisultato.append("\n\n\n(ausilio modello AI): \n Esito: ").append(esito).append('\n').append(riga);
+        }
+
+        classificationTextView.setText(testoRisultato.toString());
     }
 
     private Bitmap loadAndOrientBitmap(String imageUriString) {

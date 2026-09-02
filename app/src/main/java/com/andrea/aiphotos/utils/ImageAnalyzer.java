@@ -21,27 +21,27 @@ import java.util.concurrent.Executors;
 import org.jtransforms.fft.DoubleFFT_2D;
 
 public class ImageAnalyzer {
-    private static final String CHANNEL_ID   = "image_analysis_channel";
+    private static final String CHANNEL_ID = "image_analysis_channel";
     private static final String CHANNEL_NAME = "Analisi Immagine";
-    private static final int    NOTIF_ID     = 1001;
+    private static final int NOTIF_ID = 1001;
 
     private static final int FFT_MAX_SIZE = 512;
 
-    private final Context         context;
-    private final Class<?>        resultActivityClass;
-    private final OnnxClassifier  onnxClassifier;
+    private final Context context;
+    private final Class<?> resultActivityClass;
+    private final OnnxClassifier onnxClassifier;
 
-    private final ExecutorService executor    = Executors.newSingleThreadExecutor();
-    private final Handler         mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private static final String TAG = "ImageAnalyzer";
 
     public ImageAnalyzer(Context context,
                          Class<?> resultActivityClass,
                          OnnxClassifier onnxClassifier) {
-        this.context             = context.getApplicationContext();
+        this.context = context.getApplicationContext();
         this.resultActivityClass = resultActivityClass;
-        this.onnxClassifier      = onnxClassifier;
+        this.onnxClassifier = onnxClassifier;
         createNotificationChannel();
     }
     public interface FftCallback {
@@ -61,17 +61,17 @@ public class ImageAnalyzer {
 
         FftResult(double[][] magnitude, SpectralFeatures features, int size) {
             this.magnitude = magnitude;
-            this.features  = features;
-            this.size      = size;
+            this.features = features;
+            this.size = size;
         }
 
         public double[][] getMagnitude() { return magnitude; }
         public int getSize() { return size; }
 
         public float estimateAiPercent() {
-            double hfScore = clamp((features.highFreqRatio   - 0.15) / (0.45 - 0.15), 0, 1);
+            double hfScore = clamp((features.highFreqRatio - 0.15) / (0.45 - 0.15), 0, 1);
             double flatScore = clamp((features.spectralFlatness - 0.05) / (0.30 - 0.05), 0, 1);
-            double peakScore = clamp((features.peakToAvgRatio   - 5.0)  / (40.0 - 5.0), 0, 1);
+            double peakScore = clamp((features.peakToAvgRatio - 5.0)  / (40.0 - 5.0), 0, 1);
             double score = 0.4 * hfScore + 0.35 * flatScore + 0.25 * peakScore;
             return (float) (score * 100.0);
         }
@@ -199,10 +199,10 @@ public class ImageAnalyzer {
                 if (v > 1e-10) { logSum += Math.log(v); valSum += v; cnt++; }
                 if (v > peak) peak = v;
             }
-        f.highFreqRatio    = total > 0 ? hfE / total : 0;
-        double avg         = cnt > 0 ? valSum / cnt : 1;
+        f.highFreqRatio = total > 0 ? hfE / total : 0;
+        double avg = cnt > 0 ? valSum / cnt : 1;
         f.spectralFlatness = Math.exp(logSum / Math.max(cnt, 1)) / avg;
-        f.peakToAvgRatio   = avg > 0 ? peak / avg : 0;
+        f.peakToAvgRatio = avg > 0 ? peak / avg : 0;
         return f;
     }
 

@@ -9,14 +9,14 @@ public class AnalysisResult {
     private final String method;
 
     public AnalysisResult(float realPercent, float aiPercent, String method) {
-        this.realPercent     = realPercent;
-        this.aiPercent       = aiPercent;
-        this.method          = method;
+        this.realPercent = realPercent;
+        this.aiPercent = aiPercent;
+        this.method = method;
     }
 
-    public float getRealPercent()      { return realPercent; }
-    public float getAiPercent()        { return aiPercent; }
-    public String getMethod()          { return method; }
+    public float getRealPercent() {return realPercent;}
+    public float getAiPercent() {return aiPercent;}
+    public String getMethod() {return method;}
 
     @NonNull
     @Override

@@ -1,10 +1,7 @@
 package com.andrea.aiphotos.utils;
 
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.widget.ImageView;
 
 public class FftRenderer {
@@ -26,8 +23,8 @@ public class FftRenderer {
 
     public static void render(ImageAnalyzer.FftResult fftResult, ImageView target) {
         Bitmap bmp = toBitmap(fftResult.getMagnitude(), fftResult.getSize());
-        Bitmap annotated = annotate(bmp);
-        target.setImageBitmap(annotated);
+        //Bitmap annotated = annotate(bmp);
+        target.setImageBitmap(bmp);
     }
 
     private static Bitmap toBitmap(double[][] mag, int n) {
@@ -50,36 +47,18 @@ public class FftRenderer {
 
         return Bitmap.createBitmap(pixels, n, n, Bitmap.Config.ARGB_8888);
     }
-
+/*
     private static Bitmap annotate(Bitmap src) {
-        int n = src.getWidth();
-
         Bitmap out = src.copy(Bitmap.Config.ARGB_8888, true);
-        Canvas  canvas = new Canvas(out);
         Paint   paint  = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        float cx = n / 2f;
-        float cy = n / 2f;
-
-        float rLow  = n * 0.10f;
-        float rHigh = n * 0.35f;
-
-
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.5f);
-        paint.setColor(Color.argb(180, 255, 255, 255));
-        /*
-        setDash(paint, 6f, 4f);
-        canvas.drawCircle(cx, cy, rLow, paint);
-        setDash(paint, 4f, 6f);
-        canvas.drawCircle(cx, cy, rHigh, paint);
-*/
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
 
-
         return out;
     }
+
+ */
 
     private static int magmaColor(float t) {
         t = Math.max(0f, Math.min(1f, t));
@@ -96,10 +75,5 @@ public class FftRenderer {
 
     private static int lerp(int a, int b, float t) {
         return Math.round(a + (b - a) * t);
-    }
-
-    private static void setDash(Paint p, float on, float off) {
-        p.setPathEffect(new android.graphics.DashPathEffect(
-                new float[]{ on, off }, 0));
     }
 }
