@@ -1,0 +1,2 @@
+- [/] Update permission launcher and check logic in InsertActivity.java
+- [ ] Verify Gradle build

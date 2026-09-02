@@ -4,11 +4,16 @@
     tools:ignore="SelectedPhotoAccess">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission
-        android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+
+    <!-- Android 14 (API 34) e superiori (Accesso Parziale/Selezionato) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+
+    <!-- Android 13 (API 33) e superiori (Accesso Completo) -->
     <uses-permission
         android:name="android.permission.READ_MEDIA_IMAGES"
         tools:ignore="PhotoAndVideoPolicy" />
+
+    <!-- Android 7.0 (API 24) fino Android 12L (API 32) -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
