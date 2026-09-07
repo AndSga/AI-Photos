@@ -76,8 +76,16 @@ public class OnnxClassifier {
     }
 
     public void release() {
-        try {if (session != null) session.close();} catch (Exception e) {Log.w(TAG, "Errore: ", e);}
-        try {if (env != null) env.close();} catch (Exception e) {Log.w(TAG, "Errore: ", e);}
+        try {
+            if (session != null) session.close();
+        } catch (Exception e) {
+            Log.w(TAG, "Errore: ", e);
+        }
+        try {
+            if (env != null) env.close();
+        } catch (Exception e) {
+            Log.w(TAG, "Errore: ", e);
+        }
     }
 
     private float[] buildInputTensor(Bitmap bmp) {

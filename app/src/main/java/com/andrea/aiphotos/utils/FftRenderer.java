@@ -47,25 +47,13 @@ public class FftRenderer {
 
         return Bitmap.createBitmap(pixels, n, n, Bitmap.Config.ARGB_8888);
     }
-/*
-    private static Bitmap annotate(Bitmap src) {
-        Bitmap out = src.copy(Bitmap.Config.ARGB_8888, true);
-        Paint   paint  = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        paint.setPathEffect(null);
-        paint.setStyle(Paint.Style.FILL);
-
-        return out;
-    }
-
- */
 
     private static int magmaColor(float t) {
         t = Math.max(0f, Math.min(1f, t));
         float scaled = t * (MAGMA.length - 1);
-        int   lo     = (int) scaled;
-        int   hi     = Math.min(lo + 1, MAGMA.length - 1);
-        float frac   = scaled - lo;
+        int   lo = (int) scaled;
+        int   hi = Math.min(lo + 1, MAGMA.length - 1);
+        float frac = scaled - lo;
 
         int r = lerp(MAGMA[lo][0], MAGMA[hi][0], frac);
         int g = lerp(MAGMA[lo][1], MAGMA[hi][1], frac);

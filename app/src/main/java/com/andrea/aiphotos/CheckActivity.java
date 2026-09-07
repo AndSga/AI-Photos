@@ -25,12 +25,15 @@ import com.andrea.aiphotos.utils.FftRenderer;
 import com.andrea.aiphotos.utils.ImageAnalyzer;
 import com.andrea.aiphotos.utils.OnnxClassifier;
 
+import org.junit.rules.Timeout;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class CheckActivity extends BaseActivity {
 
@@ -193,7 +196,15 @@ public class CheckActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
-        super.onDestroy();
+        ioExecutor.shutdown();
+        try {
+            if(!ioExecutor.awaitTermination(2, TimeUnit.SECONDS))
+                ioExecutor.shutdownNow();
+        } catch (InterruptedException e){
+            ioExecutor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
         if (analyzer != null) analyzer.release();
+        super.onDestroy();
     }
 }
