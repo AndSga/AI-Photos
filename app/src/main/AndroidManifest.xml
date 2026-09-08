@@ -30,7 +30,7 @@
         android:usesCleartextTraffic="false">
         <activity
             android:name=".CheckActivity"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTop" />
         <activity
             android:name=".OtpVerifyActivity"
