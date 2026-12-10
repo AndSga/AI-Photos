@@ -35,3 +35,44 @@ app/src/main/
 │   ├── CheckActivity.java            # Detailed forensics & classification results view
 │   └── DBHelper.java                 # SQLite database schema and CRUD operations
 └── res/                              # XML layouts, drawables, themes, and string resources
+```
+
+## Tech Stack
+
+**Language:** Java
+
+**Platform:** Android SDK
+
+**Build System:** Gradle (Kotlin DSL with Version Catalog libs.versions.toml)
+
+**Machine Learning:** ONNX Runtime (EfficientNet-B0.onnx)
+
+**Signal Processing:** Custom 2D Fast Fourier Transform (FftRenderer)
+
+**Local Storage:** Android SQLite (DBHelper)
+
+## Getting Started
+
+### Prerequisites
+
+Android Studio (Ladybug or newer recommended)
+
+JDK 17 (or the version configured in gradle/gradle-daemon-jvm.properties)
+
+Android device or emulator
+
+### Installation & Build
+
+Clone the repository:
+
+```Bash
+git clone [https://github.com/AndSga/AI-Photos.git](https://github.com/AndSga/AI-Photos.git)
+cd AI-Photos
+```
+
+Open the project in Android Studio and let Gradle sync the dependencies defined in gradle/libs.versions.toml.
+
+Build and run the debug APK on a connected device or emulator:
+
+```Bash
+./gradlew assembleDebug
